@@ -1,18 +1,15 @@
-# -*- coding: utf-8 -*-
-from __future__ import unicode_literals
-
-from django.db import models, migrations
+from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('dpdapi', '0001_initial'),
+        ("dpdapi", "0001_initial"),
     ]
 
     operations = [
         migrations.AlterUniqueTogether(
-            name='alias',
-            unique_together=set([('source', 'destination', 'domain')]),
+            name="alias",
+            unique_together={("source", "destination", "domain")},
         ),
     ]

@@ -7,10 +7,7 @@ from dpdapi.models import Alias
 class AliasRegexFilter(django_filters.FilterSet):
     class Meta:
         model = Alias
-        fields = {
-            'source': ['iregex', 'regex'],
-            'destination': ['iregex', 'regex']
-        }
+        fields = {"source": ["iregex", "regex"], "destination": ["iregex", "regex"]}
 
 
 class AliasRegexFilterBackend(BaseFilterBackend):
