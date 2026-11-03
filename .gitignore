@@ -1,6 +1,10 @@
 *.swp
 *.pyc
 .idea
-venv
 local_settings.py
 db.sqlite3
+venv
+.venv
+.coverage
+.pytest_cache
+/static
