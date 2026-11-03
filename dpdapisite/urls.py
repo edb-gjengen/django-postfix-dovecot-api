@@ -1,10 +1,11 @@
 from django.contrib import admin
-from django.urls import include, path
+from django.urls import path
 from django.views.generic import RedirectView
 
+from dpdapi.api import api
+
 urlpatterns = [
-    path("", RedirectView.as_view(pattern_name="api-root")),
-    path("api/", include("dpdapi.urls")),
+    path("", RedirectView.as_view(pattern_name="api:openapi-view")),
+    path("api/", api.urls),
     path("admin/", admin.site.urls),
-    path("api-auth/", include("rest_framework.urls", namespace="rest_framework")),
 ]
