@@ -16,3 +16,8 @@ uv run pytest
 
 API docs are served at `/api/docs`. Override settings (database, secret key, Sentry) in
 `dpdapisite/local_settings.py`.
+
+## Deployment
+
+CI builds an image for each push to `main` and deploys it to lynx while the repository variable `DEPLOY_LYNX` is
+`true`. The image reads its settings from the environment (`dpdapisite/settings_prod.py`).

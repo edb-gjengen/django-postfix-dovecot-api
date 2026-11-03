@@ -33,11 +33,11 @@ DJANGO_SETTINGS_MODULE = "dpdapisite.settings"
 testpaths = ["tests"]
 pythonpath = ["."]
 filterwarnings = ["error"]
-addopts = "-p tests.no_sentry --cov --cov-report=term-missing"
+addopts = "--cov --cov-report=term-missing"
 
 [tool.coverage.run]
 source = ["dpdapi", "dpdapisite"]
-omit = ["*/migrations/*", "dpdapisite/settings.py"]
+omit = ["*/migrations/*", "dpdapisite/settings.py", "dpdapisite/settings_prod.py"]
 branch = true
 
 [tool.coverage.report]

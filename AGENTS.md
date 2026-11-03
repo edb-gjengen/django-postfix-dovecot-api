@@ -27,4 +27,5 @@ prek run --all-files    # ruff check, ruff format and file hygiene hooks
   `tests/test_mailadmin_contract.py` replays its calls.
 - Test the API through HTTP in `tests/`, using pytest and the fixtures in `tests/conftest.py`.
 - Keep coverage at 100%; `pytest` fails below it.
-- Production-only deps (`gunicorn`, `mysqlclient`) live in the `prod` dependency group.
+- Production-only deps (`gunicorn`, `mysqlclient`) live in the `prod` dependency group. Production settings come from
+  the environment (`dpdapisite/settings_prod.py`).

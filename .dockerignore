@@ -1,0 +1,10 @@
+.git
+.venv
+venv
+**/__pycache__
+.pytest_cache
+.ruff_cache
+.coverage
+db.sqlite3
+static
+dpdapisite/local_settings.py

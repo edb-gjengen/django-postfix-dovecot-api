@@ -6,12 +6,8 @@ For the full list of settings and their values, see
 https://docs.djangoproject.com/en/stable/ref/settings/
 """
 
-import os
 from contextlib import suppress
 from pathlib import Path
-
-import sentry_sdk
-from sentry_sdk.integrations.django import DjangoIntegration
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
@@ -126,12 +122,6 @@ LOGGING = {
         },
     },
 }
-
-SENTRY_DSN = os.getenv("SENTRY_DSN", "https://c7e6a47844484c0a81a98e10e48c1b71@sentry.neuf.no/8")
-if SENTRY_DSN:
-    SENTRY_ENVIRONMENT = os.getenv("SENTRY_ENVIRONMENT", "production")
-    sentry_sdk.init(dsn=SENTRY_DSN, environment=SENTRY_ENVIRONMENT, integrations=[DjangoIntegration()])
-
 
 with suppress(ImportError):
     from .local_settings import *  # noqa: F403
