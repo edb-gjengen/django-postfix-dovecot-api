@@ -46,7 +46,8 @@ def test_create(api, db):
 
 
 @pytest.mark.parametrize(
-    "data", [{}, {"name": ""}, {"name": "example.com"}, {"name": "Example.COM"}, {"name": "x" * 255}]
+    "data",
+    [{}, {"name": ""}, {"name": "example.com"}, {"name": "Example.COM"}, {"name": "x" * 255}, {"name": "blåbær.no"}],
 )
 def test_create_invalid(api, domain, data):
     res = api.post("/api/domains/", data, content_type="application/json")

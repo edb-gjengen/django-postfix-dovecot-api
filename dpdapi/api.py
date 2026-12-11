@@ -35,16 +35,25 @@ def validation_error(request, exc):
     return api.create_response(request, {"detail": exc.errors}, status=400)
 
 
+# prod_mail is latin1, and postfix's lookup of an address outside it fails, which makes
+# smtpd answer 451 to every recipient for a minute. Internationalized domains go in as
+# punycode, which is ASCII.
+def _ascii(value: str) -> str:
+    if not value.isascii():
+        raise ValueError("Use ASCII only; write an internationalized domain in punycode (xn--).")
+    return value
+
+
 def _email(value: str) -> str:
     try:
         validate_email(value)
     except DjangoValidationError as e:
         raise ValueError("Enter a valid email address.") from e
-    return value.lower()
+    return _ascii(value).lower()
 
 
 Email = Annotated[str, StringConstraints(strip_whitespace=True, max_length=254), AfterValidator(_email)]
-Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=254)]
+Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=254), AfterValidator(_ascii)]
 Password = Annotated[str, StringConstraints(min_length=1, max_length=512)]
 # Rendered in the site's time zone, as Django REST framework did.
 LocalDateTime = Annotated[datetime, PlainSerializer(lambda v: timezone.localtime(v).isoformat())]
