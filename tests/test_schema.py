@@ -8,6 +8,7 @@ SCHEMA = {
     "dpdapi_domain": {"id", "created", "updated", "name"},
     "dpdapi_alias": {"id", "created", "updated", "source", "destination", "active", "domain_id"},
     "dpdapi_user": {"id", "created", "updated", "email", "password", "domain_id"},
+    "dpdapi_stalwartmailbox": {"id", "created", "updated", "email", "domain_id"},
 }
 
 

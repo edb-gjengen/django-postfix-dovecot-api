@@ -1,3 +1,5 @@
+from django.conf import settings
+from django.core.exceptions import ValidationError
 from django.db import models
 
 from dpdapi.validators import validate_ascii
@@ -55,3 +57,50 @@ class User(BaseModel):
         self.email = self.email.strip().lower()
 
         super().save(*args, **kwargs)
+
+
+class StalwartMailbox(BaseModel):
+    """An address whose mail goes to its mailbox on Stalwart.
+
+    postfix reads it as the address's own alias and as its transport to Stalwart, so
+    alias rows for the address only forward beside it.
+    """
+
+    email = models.EmailField(max_length=254, unique=True, validators=[validate_ascii])
+    domain = models.ForeignKey("dpdapi.Domain", models.PROTECT)
+
+    # Not stored: set by whoever moves a dovecot mailbox to Stalwart on purpose. Once the
+    # mark exists postfix sends the address to Stalwart, not dovecot.
+    move_from_dovecot = False
+
+    class Meta:
+        verbose_name = "Stalwart mailbox"
+
+    def __str__(self):
+        return self.email
+
+    def save(self, *args, **kwargs):
+        self.email = self.email.strip().lower()
+
+        super().save(*args, **kwargs)
+
+    def clean(self):
+        self.email = self.email.strip().lower()
+        local, _, domain_name = self.email.rpartition("@")
+        errors = []
+        if "+" in local:
+            errors.append("A tagged address follows its untagged one; mark that instead.")
+        if domain_name not in settings.STALWART_DOMAINS:
+            allowed = ", ".join(settings.STALWART_DOMAINS) or "none"
+            errors.append(f"{domain_name} can't have Stalwart mailboxes. Allowed domains: {allowed}.")
+        elif domain := Domain.objects.filter(name=domain_name).first():
+            self.domain = domain
+        else:
+            errors.append(f"{domain_name} is not a domain here.")
+        if not self.move_from_dovecot and User.objects.filter(email=self.email).exists():
+            errors.append(
+                f"{self.email} has a dovecot mailbox. Setting a Stalwart mailbox routes new mail there; "
+                'tick "Move from dovecot" if that\'s intended.'
+            )
+        if errors:
+            raise ValidationError({"email": errors})

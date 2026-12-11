@@ -17,7 +17,7 @@ from ninja.security import HttpBasicAuth, django_auth
 from passlib.hash import sha512_crypt
 from pydantic import AfterValidator, PlainSerializer, StringConstraints
 
-from dpdapi.models import Alias, Domain, User
+from dpdapi.models import Alias, Domain, StalwartMailbox, User
 from dpdapi.validators import validate_ascii
 
 logger = logging.getLogger(__name__)
@@ -213,9 +213,14 @@ def partial_update_domain(request, pk: int, payload: PatchDict[DomainIn]):
     return save_domain(get_object_or_404(Domain, pk=pk), not_null(payload))
 
 
-@api.delete("/domains/{int:pk}/", response={204: None}, tags=["domains"])
+@api.delete("/domains/{int:pk}/", response={204: None, 409: Result}, tags=["domains"])
 def delete_domain(request, pk: int):
-    get_object_or_404(Domain, pk=pk).delete()
+    domain = get_object_or_404(Domain, pk=pk)
+    if domain.stalwartmailbox_set.exists():
+        return Status(
+            409, {"result": f"{domain.name} still has Stalwart mailboxes. Remove them before deleting the domain."}
+        )
+    domain.delete()
     return Status(204, None)
 
 
@@ -279,3 +284,100 @@ def partial_update_user(request, pk: int, payload: PatchDict[UserIn]):
 def delete_user(request, pk: int):
     get_object_or_404(User, pk=pk).delete()
     return Status(204, None)
+
+
+# Delivery: where an address's mail goes. The mark is its mailbox on Stalwart; alias rows
+# forward beside it (Stalwart migration in edb-infra).
+
+
+class MarkOut(Timestamped):
+    email: str
+    domain: int
+
+    @staticmethod
+    def resolve_domain(obj):
+        return obj.domain_id
+
+
+class DeliveryIn(Schema):
+    mailbox: bool
+    forwards: list[Email]
+    # The address has a dovecot mailbox, and its mail goes to Stalwart from now on.
+    move_from_dovecot: bool = False
+    # Neither a mailbox nor forwards: postfix refuses the address's mail as unknown.
+    remove_address: bool = False
+
+
+class DeliveryOut(Schema):
+    email: str
+    mailbox: bool
+    forwards: list[str]
+    inactive_forwards: list[str]
+    dovecot: bool
+
+
+def delivery(email: str) -> dict:
+    aliases = Alias.objects.filter(source=email).order_by("destination")
+    return {
+        "email": email,
+        "mailbox": StalwartMailbox.objects.filter(email=email).exists(),
+        "forwards": [a.destination for a in aliases if a.active],
+        "inactive_forwards": [a.destination for a in aliases if not a.active],
+        "dovecot": User.objects.filter(email=email).exists(),
+    }
+
+
+def path_email(email: str) -> str:
+    try:
+        return _email(email.strip())
+    except ValueError as e:
+        raise ValidationError([{"loc": ["path", "email"], "msg": str(e), "type": "value_error"}]) from e
+
+
+@api.get("/stalwart-mailboxes/", response=list[MarkOut], tags=["delivery"])
+def list_marks(request):
+    return StalwartMailbox.objects.order_by("email")
+
+
+@api.get("/delivery/{email}/", response=DeliveryOut, tags=["delivery"])
+def get_delivery(request, email: str):
+    return delivery(path_email(email))
+
+
+@api.put("/delivery/{email}/", response=DeliveryOut, tags=["delivery"])
+@transaction.atomic
+def set_delivery(request, email: str, payload: DeliveryIn):
+    """Set where an address's mail goes, mailbox and forwards together, in one transaction."""
+    email = path_email(email)
+    forwards = sorted(set(payload.forwards))
+    if email in forwards:
+        raise invalid("forwards", "An address can't forward to itself. To keep a copy, set mailbox: true.")
+    if not payload.mailbox and not forwards and not payload.remove_address:
+        raise invalid("forwards", "With neither a mailbox nor forwards the address is unknown; set remove_address.")
+    if User.objects.filter(email=email).exists() and not (payload.mailbox and payload.move_from_dovecot):
+        raise invalid(
+            "mailbox",
+            f"{email} has a dovecot mailbox. This call can only move it to Stalwart "
+            "(mailbox: true with move_from_dovecot: true); change its forwards in the admin.",
+        )
+    # Writers to one domain take turns, so two calls for one address can't interleave.
+    domain = Domain.objects.select_for_update().filter(name=email.rpartition("@")[2]).first()
+    if domain is None:
+        raise invalid("email", f"{email.rpartition('@')[2]} is not a domain here.")
+
+    mark = StalwartMailbox.objects.filter(email=email).first()
+    if payload.mailbox and mark is None:
+        mark = StalwartMailbox(email=email, domain=domain)
+        mark.move_from_dovecot = payload.move_from_dovecot
+        try:
+            mark.full_clean()
+        except DjangoValidationError as e:
+            raise invalid("mailbox", " ".join(e.messages)) from e
+        mark.save()
+    elif not payload.mailbox and mark is not None:
+        mark.delete()
+
+    Alias.objects.filter(source=email).delete()
+    Alias.objects.bulk_create(Alias(source=email, destination=d, domain=domain) for d in forwards)
+    logger.info("Delivery of %s: mailbox %s, forwards %s", email, payload.mailbox, ",".join(forwards) or "none")
+    return delivery(email)

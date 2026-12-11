@@ -96,6 +96,10 @@ STATIC_URL = "/static/"
 
 # Postfix and Dovecot read these tables directly; keep the existing integer id columns.
 DEFAULT_AUTO_FIELD = "django.db.models.AutoField"
+
+# The domains Stalwart sends for. A mailbox mark is refused in any other: Stalwart would
+# refuse its mail as "Relay not allowed", and lynx would bounce it to the sender.
+STALWART_DOMAINS = []
 STATIC_ROOT = BASE_DIR / "static"
 STORAGES = {
     "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},

@@ -22,6 +22,9 @@ DATABASES = {
     },
 }
 
+# Comma-separated, from the same list as Stalwart's own domains (edb-infra)
+STALWART_DOMAINS = [d.strip().lower() for d in os.getenv("STALWART_DOMAINS", "").split(",") if d.strip()]
+
 # TLS ends at the host's nginx
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 SECURE_SSL_REDIRECT = True
