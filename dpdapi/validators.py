@@ -9,6 +9,4 @@ def validate_ascii(value: str):
     punycode, which is ASCII.
     """
     if not value.isascii():
-        raise ValidationError(
-            "Use ASCII only; write an internationalized domain in punycode (xn--).", code="ascii"
-        )
+        raise ValidationError("Use ASCII only; write an internationalized domain in punycode (xn--).", code="ascii")
