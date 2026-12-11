@@ -86,6 +86,18 @@ def test_create_bulk_accepts_existing(api, aliases):
     assert Alias.objects.count() == 3
 
 
+def test_create_bulk_reactivates_existing(api, aliases):
+    existing = aliases[0]
+    existing.active = False
+    existing.save()
+    data = [{"source": existing.source, "destination": existing.destination, "domain": existing.domain_id}]
+    res = api.post("/api/aliases/create_bulk/", data, content_type="application/json")
+    assert res.json()[0]["active"] is True
+    existing.refresh_from_db()
+    assert existing.active is True
+    assert Alias.objects.count() == 3
+
+
 @pytest.mark.parametrize(
     "item",
     [

@@ -75,6 +75,7 @@ class StalwartMailbox(BaseModel):
 
     class Meta:
         verbose_name = "Stalwart mailbox"
+        verbose_name_plural = "Stalwart mailboxes"
 
     def __str__(self):
         return self.email

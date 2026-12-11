@@ -134,10 +134,14 @@ def list_aliases(request, filters: Query[AliasFilters]):
 @api.post("/aliases/create_bulk/", response={201: list[AliasOut]}, tags=["aliases"])
 @transaction.atomic
 def create_aliases(request, payload: list[AliasIn]):
-    """Create aliases, returning existing ones instead of failing on duplicates."""
+    """Create aliases, returning existing ones instead of failing on duplicates.
+
+    An existing one takes the request's active, so an alias re-added in mailadmin after
+    being unticked in the admin delivers again.
+    """
     check_domains([a.domain for a in payload])
     aliases = [
-        Alias.objects.get_or_create(
+        Alias.objects.update_or_create(
             source=a.source, destination=a.destination, domain_id=a.domain, defaults={"active": a.active}
         )[0]
         for a in payload
