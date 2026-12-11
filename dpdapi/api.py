@@ -12,7 +12,7 @@ from django.db.models import Q
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from ninja import NinjaAPI, PatchDict, Query, Schema, Status
-from ninja.errors import ValidationError
+from ninja.errors import HttpError, ValidationError
 from ninja.security import HttpBasicAuth, django_auth
 from passlib.hash import sha512_crypt
 from pydantic import AfterValidator, PlainSerializer, StringConstraints
@@ -327,6 +327,12 @@ def delivery(email: str) -> dict:
     }
 
 
+def require(request, perm: str):
+    """Refuse a user without perm. request.auth is the user, from either login."""
+    if not request.auth.has_perm(perm):
+        raise HttpError(403, f"This needs the {perm} permission.")
+
+
 def path_email(email: str) -> str:
     try:
         return _email(email.strip())
@@ -336,11 +342,13 @@ def path_email(email: str) -> str:
 
 @api.get("/stalwart-mailboxes/", response=list[MarkOut], tags=["delivery"])
 def list_marks(request):
+    require(request, "dpdapi.view_stalwartmailbox")
     return StalwartMailbox.objects.order_by("email")
 
 
 @api.get("/delivery/{email}/", response=DeliveryOut, tags=["delivery"])
 def get_delivery(request, email: str):
+    require(request, "dpdapi.view_stalwartmailbox")
     return delivery(path_email(email))
 
 
@@ -348,6 +356,7 @@ def get_delivery(request, email: str):
 @transaction.atomic
 def set_delivery(request, email: str, payload: DeliveryIn):
     """Set where an address's mail goes, mailbox and forwards together, in one transaction."""
+    require(request, "dpdapi.change_stalwartmailbox")
     email = path_email(email)
     forwards = sorted(set(payload.forwards))
     if email in forwards:

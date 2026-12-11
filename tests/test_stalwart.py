@@ -1,3 +1,4 @@
+import base64
 import html
 
 import pytest
@@ -203,3 +204,40 @@ def test_list_marks(api, domain):
 def test_delivery_needs_a_login(client, domain):
     assert client.get("/api/delivery/ola@example.com/").status_code == 401
     assert client.get("/api/stalwart-mailboxes/").status_code == 401
+
+
+@pytest.fixture
+def galtinn(client, django_user_model):
+    """An API user with only the delivery permissions, as Galtinn's."""
+    from django.contrib.auth.models import Permission
+
+    user = django_user_model.objects.create_user("galtinn", password="secret")
+    for codename in ("view_stalwartmailbox", "change_stalwartmailbox"):
+        user.user_permissions.add(Permission.objects.get(codename=codename))
+    client.defaults["HTTP_AUTHORIZATION"] = "Basic " + base64.b64encode(b"galtinn:secret").decode()
+    return client
+
+
+@pytest.fixture
+def nobody(client, django_user_model):
+    """An API user with no permissions."""
+    django_user_model.objects.create_user("nobody", password="secret")
+    client.defaults["HTTP_AUTHORIZATION"] = "Basic " + base64.b64encode(b"nobody:secret").decode()
+    return client
+
+
+def test_galtinn_user_sets_delivery(galtinn, domain):
+    assert put(galtinn, "ola@example.com", mailbox=True, forwards=[]).status_code == 200
+    assert galtinn.get("/api/delivery/ola@example.com/").json()["mailbox"] is True
+    assert galtinn.get("/api/stalwart-mailboxes/").status_code == 200
+
+
+def test_user_without_permissions_is_refused(nobody, domain):
+    for res in (
+        nobody.get("/api/delivery/ola@example.com/"),
+        nobody.get("/api/stalwart-mailboxes/"),
+        put(nobody, "ola@example.com", mailbox=True, forwards=[]),
+    ):
+        assert res.status_code == 403
+        assert "permission" in res.json()["detail"]
+    assert not StalwartMailbox.objects.exists()
