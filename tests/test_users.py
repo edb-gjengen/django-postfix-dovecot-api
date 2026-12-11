@@ -47,7 +47,7 @@ def test_create_hashes_password(api, domain):
     [
         {"password": "p"},
         {"email": "nope", "password": "p"},
-        {"email": "olá@example.com", "password": "p"},
+        {"email": "a@blåbær.no", "password": "p"},
         {"email": "jane@example.com", "password": "p"},
         {"email": "a@example.com"},
         {"email": "a@example.com", "password": "p", "domain": 999},

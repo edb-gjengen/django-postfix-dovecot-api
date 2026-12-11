@@ -90,8 +90,8 @@ def test_create_bulk_accepts_existing(api, aliases):
     "item",
     [
         {"source": "not-an-email", "destination": "b@example.com"},
-        {"source": "olá@example.com", "destination": "b@example.com"},
-        {"source": "a@example.com", "destination": "ж@example.com"},
+        {"source": "a@blåbær.no", "destination": "b@example.com"},
+        {"source": "a@example.com", "destination": "b@blåbær.no"},
         {"source": "a@example.com"},
         {"source": "a@example.com", "destination": "b@example.com", "domain": 999},
     ],

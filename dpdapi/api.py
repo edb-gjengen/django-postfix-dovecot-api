@@ -18,6 +18,7 @@ from passlib.hash import sha512_crypt
 from pydantic import AfterValidator, PlainSerializer, StringConstraints
 
 from dpdapi.models import Alias, Domain, User
+from dpdapi.validators import validate_ascii
 
 logger = logging.getLogger(__name__)
 
@@ -35,12 +36,11 @@ def validation_error(request, exc):
     return api.create_response(request, {"detail": exc.errors}, status=400)
 
 
-# prod_mail is latin1, and postfix's lookup of an address outside it fails, which makes
-# smtpd answer 451 to every recipient for a minute. Internationalized domains go in as
-# punycode, which is ASCII.
 def _ascii(value: str) -> str:
-    if not value.isascii():
-        raise ValueError("Use ASCII only; write an internationalized domain in punycode (xn--).")
+    try:
+        validate_ascii(value)
+    except DjangoValidationError as e:
+        raise ValueError(e.messages[0]) from e
     return value
 
 
