@@ -105,3 +105,31 @@ class StalwartMailbox(BaseModel):
             )
         if errors:
             raise ValidationError({"email": errors})
+
+
+class AuditEvent(models.Model):
+    """One change to the tables postfix and dovecot read, made through the API or the admin, in the same
+    transaction as the change. Rows are only ever added.
+    """
+
+    VIA = (("api", "API"), ("admin", "admin"))
+
+    created = models.DateTimeField(auto_now_add=True, db_index=True)
+    # A name rather than a key, so the row outlives the account
+    user = models.CharField(max_length=150, help_text="The account that logged in: an API user or an admin.")
+    actor = models.CharField(
+        max_length=150, blank=True, help_text="The person the client says it acted for. A claim, not a login."
+    )
+    via = models.CharField(max_length=5, choices=VIA)
+    event = models.CharField(max_length=40, db_index=True)
+    version = models.PositiveSmallIntegerField(default=1)
+    source = models.CharField(max_length=254, db_index=True)
+    destination = models.CharField(max_length=254, blank=True, db_index=True)
+    data = models.JSONField(default=dict)
+
+    class Meta:
+        ordering = ("-created", "-id")
+        permissions = (("claim_actor", "Can name the person a request acts for"),)
+
+    def __str__(self):
+        return f"{self.event} {self.source}"

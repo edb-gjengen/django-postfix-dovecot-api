@@ -2,7 +2,7 @@
 
 import pytest
 
-from dpdapi.models import Alias, Domain
+from dpdapi.models import Alias, AuditEvent, Domain
 
 # mailadmin's PrefixQueryset.as_regex() for the prefixes "ops" and "yolo"
 PREFIX_REGEX = "^ops-|^ops@|^yolo-|^yolo@"
@@ -35,8 +35,11 @@ def test_create_aliases(api, domain):
         {"source": "ops-new@example.com", "destination": "a@example.com", "domain": domain.pk},
         {"source": "ops-new@example.com", "destination": "B@Example.com", "domain": domain.pk},
     ]
-    res = api.post("/api/aliases/create_bulk/", data, content_type="application/json")
+    res = api.post(
+        "/api/aliases/create_bulk/", data, content_type="application/json", headers={"X-Acting-User": "kak_admin"}
+    )
     assert res.status_code == 201
+    assert set(AuditEvent.objects.values_list("actor", flat=True)) == {"kak_admin"}
     body = res.json()
     assert [(a["source"], a["destination"]) for a in body] == [
         ("ops-new@example.com", "a@example.com"),
@@ -54,8 +57,11 @@ def test_create_aliases_case_insensitive_duplicate(api, aliases, domain):
 
 def test_delete_aliases(api, aliases, domain):
     data = [{"source": "ops-alert@example.com", "destination": "ninja@example.com", "domain": domain.pk}]
-    res = api.delete("/api/aliases/delete_bulk/", data, content_type="application/json")
+    res = api.delete(
+        "/api/aliases/delete_bulk/", data, content_type="application/json", headers={"X-Acting-User": "kak_admin"}
+    )
     assert res.status_code == 204
+    assert AuditEvent.objects.get().actor == "kak_admin"
     assert res.content == b""  # mailadmin turns a non-JSON body into None
 
 
